@@ -37,8 +37,9 @@ final class OpenQR_Admin_Codes {
 		$post_id = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0;
 		$paged   = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 		$new_id  = isset( $_GET['openqr_new'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['openqr_new'] ) ) : '';
-		$result  = isset( $_GET['openqr_result'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['openqr_result'] ) ) : '';
+		$result  = isset( $_GET['openqr_result'] ) ? sanitize_key( wp_unslash( (string) $_GET['openqr_result'] ) ) : '';
 		// phpcs:enable
+		$error = OpenQR_Admin::take_flash();
 
 		$per_page = 20;
 		$rows     = $post_id > 0 ? OpenQR_Registry::for_post( $post_id ) : OpenQR_Registry::page( $per_page, ( $paged - 1 ) * $per_page, $search );
@@ -67,8 +68,9 @@ final class OpenQR_Admin_Codes {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Saved. Printed copies pick up the change the next time they are scanned.', 'openqr' ); ?></p></div>
 			<?php elseif ( 'deleted' === $result ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Deleted.', 'openqr' ); ?></p></div>
-			<?php elseif ( '' !== $result ) : ?>
-				<div class="notice notice-error"><p><?php echo esc_html( $result ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( '' !== $error ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( $error ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( $post_id ) : ?>
@@ -243,11 +245,12 @@ final class OpenQR_Admin_Codes {
 	 */
 	public static function handle_update(): void {
 		$code_id = isset( $_POST['code_id'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['code_id'] ) ) : '';
-		if ( ! $code_id || ! check_admin_referer( 'openqr_update_' . $code_id ) ) {
-			wp_die( esc_html__( 'Invalid request.', 'openqr' ) );
+		if ( ! $code_id ) {
+			wp_die( esc_html__( 'Invalid request.', 'openqr' ), 400 );
 		}
+		check_admin_referer( 'openqr_update_' . $code_id );
 		if ( ! OpenQR_Capabilities::can_manage_row( OpenQR_Registry::get_by_code_id( $code_id ) ) ) {
-			wp_die( esc_html__( 'You cannot edit this QR code.', 'openqr' ) );
+			wp_die( esc_html__( 'You cannot edit this QR code.', 'openqr' ), 403 );
 		}
 
 		$patch = array();
@@ -260,15 +263,18 @@ final class OpenQR_Admin_Codes {
 		if ( isset( $_POST['label'] ) ) {
 			$patch['label'] = sanitize_text_field( wp_unslash( (string) $_POST['label'] ) );
 		}
-		if ( isset( $_POST['status'] ) && in_array( $_POST['status'], array( 'active', 'paused' ), true ) ) {
-			$patch['status'] = sanitize_key( wp_unslash( (string) $_POST['status'] ) );
+		if ( isset( $_POST['status'] ) ) {
+			$status = sanitize_key( wp_unslash( (string) $_POST['status'] ) );
+			if ( in_array( $status, array( 'active', 'paused' ), true ) ) {
+				$patch['status'] = $status;
+			}
 		}
 
 		$result = OpenQR_Codes::update( $code_id, $patch );
-		$args   = $result['ok']
-			? array( 'openqr_result' => 'updated' )
-			: array( 'openqr_result' => rawurlencode( (string) $result['error'] ) );
-		wp_safe_redirect( OpenQR_Admin::codes_url( $args ) );
+		if ( empty( $result['ok'] ) ) {
+			OpenQR_Admin::flash( (string) $result['error'] );
+		}
+		wp_safe_redirect( OpenQR_Admin::codes_url( empty( $result['ok'] ) ? array() : array( 'openqr_result' => 'updated' ) ) );
 		exit;
 	}
 
@@ -279,17 +285,18 @@ final class OpenQR_Admin_Codes {
 	 */
 	public static function handle_delete(): void {
 		$code_id = isset( $_POST['code_id'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['code_id'] ) ) : '';
-		if ( ! $code_id || ! check_admin_referer( 'openqr_delete_' . $code_id ) ) {
-			wp_die( esc_html__( 'Invalid request.', 'openqr' ) );
+		if ( ! $code_id ) {
+			wp_die( esc_html__( 'Invalid request.', 'openqr' ), 400 );
 		}
+		check_admin_referer( 'openqr_delete_' . $code_id );
 		if ( ! OpenQR_Capabilities::can_manage_connection() ) {
-			wp_die( esc_html__( 'Only connection managers can delete QR codes.', 'openqr' ) );
+			wp_die( esc_html__( 'Only connection managers can delete QR codes.', 'openqr' ), 403 );
 		}
 		$result = OpenQR_Codes::delete( $code_id );
-		$args   = $result['ok']
-			? array( 'openqr_result' => 'deleted' )
-			: array( 'openqr_result' => rawurlencode( (string) $result['error'] ) );
-		wp_safe_redirect( OpenQR_Admin::codes_url( $args ) );
+		if ( empty( $result['ok'] ) ) {
+			OpenQR_Admin::flash( (string) $result['error'] );
+		}
+		wp_safe_redirect( OpenQR_Admin::codes_url( empty( $result['ok'] ) ? array() : array( 'openqr_result' => 'deleted' ) ) );
 		exit;
 	}
 }

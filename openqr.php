@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: QR Code Generator: Dynamic QR Codes for Print
+ * Plugin Name: OpenQR: Dynamic QR Code Generator for Print
  * Plugin URI:  https://github.com/open-qr/openqr-wordpress
- * Description: Create and print QR codes for your pages, posts and products. Dynamic codes stay editable after printing: change the destination any time. Scan analytics included.
- * Version:     1.2.0
+ * Description: Create and print QR codes for pages, posts and products. Dynamic codes stay editable after printing: change the destination any time.
+ * Version:     1.2.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author:      OpenQR
@@ -13,14 +13,15 @@
  * Text Domain: openqr
  *
  * Requires a free OpenQR account (https://openqr.uk/api) and connects to openqr.uk over HTTPS
- * using an API key you create and store yourself. Nothing is sent to openqr.uk until you connect.
+ * using an API key you create and store yourself. No request is made to openqr.uk until an
+ * administrator connects the site; see "External services" in readme.txt.
  *
  * @package OpenQR
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OPENQR_VERSION', '1.2.0' );
+define( 'OPENQR_VERSION', '1.2.1' );
 define( 'OPENQR_FILE', __FILE__ );
 define( 'OPENQR_DIR', __DIR__ );
 define( 'OPENQR_URL', plugin_dir_url( __FILE__ ) );

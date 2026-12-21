@@ -60,10 +60,14 @@ final class OpenQR_Admin_Analytics {
 
 			<?php
 			if ( '' === $code_id ) {
-				echo '<p class="openqr-muted">' . esc_html__( 'Pick a code to see its scans. Codes you create from pages, posts and products are listed here.', 'openqr' ) . '</p>';
+				echo '<p class="openqr-muted">' . esc_html__( 'Pick a code to see its scans. Codes you create from pages, posts and products are listed here.', 'openqr' ) . '</p></div>';
 				return;
 			}
-			$row     = OpenQR_Registry::get_by_code_id( $code_id );
+			$row = OpenQR_Registry::get_by_code_id( $code_id );
+			if ( ! OpenQR_Capabilities::can_manage_row( $row ) ) {
+				echo '<div class="notice notice-error inline"><p>' . esc_html__( 'You cannot view activity for this QR code.', 'openqr' ) . '</p></div></div>';
+				return;
+			}
 			$summary = OpenQR_Codes::scan_summary( $code_id );
 			$asset   = $row ? OpenQR_Assets::url( $row ) : null;
 			?>

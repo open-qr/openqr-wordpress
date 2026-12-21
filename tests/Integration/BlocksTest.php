@@ -20,7 +20,8 @@ class BlocksTest extends OpenQR_TestCase {
 				'style_hash'      => OpenQR_Assets::style_hash( 'https://oqr.to/b1', '', '' ),
 			)
 		);
-		MockHttp::queue_bytes( $this->fake_png() );
+		// The legacy path only serves an asset that already exists; it never renders one.
+		OpenQR_Assets::store( 'code-b1', OpenQR_Assets::style_hash( 'https://oqr.to/b1', '', '' ), OpenQR_Assets::EMBED_SIZE, $this->fake_png() );
 
 		// No `source` key: the legacy shape.
 		$html = OpenQR_Blocks::render(

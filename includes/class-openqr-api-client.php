@@ -2,6 +2,10 @@
 /**
  * The ONLY place wp_remote_* is called and the ONLY reader of the API key option.
  *
+ * No key, no request: every call goes through request(), which returns without touching the
+ * network until an administrator has connected the site by pasting an API key. Connecting is
+ * the opt-in to the openqr.uk service.
+ *
  * Contract with openqr.uk:
  * - Bearer `oqr_…` in the Authorization header, never a query parameter.
  * - User-Agent `OpenQR-WordPress/{ver}; WordPress/{wpver}; PHP/{phpver}` — deliberately NO
@@ -49,21 +53,24 @@ final class OpenQR_Api_Client {
 	 * @param string               $method HTTP method.
 	 * @param string               $path   Path beginning with /v1.
 	 * @param array<string, mixed> $body   JSON body (null = none).
-	 * @param array<string, mixed> $args   Extra args: timeout, headers.
+	 * @param array<string, mixed> $args   Extra args: timeout, headers, key (a key being
+	 *                                     verified by the connect form, not yet stored).
 	 * @return OpenQR_Api_Response
 	 */
 	public static function request( string $method, string $path, ?array $body = null, array $args = array() ): OpenQR_Api_Response {
-		$key = OpenQR_Settings::api_key();
+		$verifying = isset( $args['key'] );
+		$key       = $verifying ? (string) $args['key'] : OpenQR_Settings::api_key();
+		if ( '' === $key ) {
+			return OpenQR_Api_Response::not_connected();
+		}
 		$url = OpenQR_Settings::api_base_url() . $path;
 
 		$headers = array(
-			'Accept'       => 'application/json',
-			'Content-Type' => 'application/json',
-			'User-Agent'   => self::user_agent(),
+			'Accept'        => 'application/json',
+			'Content-Type'  => 'application/json',
+			'User-Agent'    => self::user_agent(),
+			'Authorization' => 'Bearer ' . $key,
 		);
-		if ( '' !== $key ) {
-			$headers['Authorization'] = 'Bearer ' . $key;
-		}
 		if ( isset( $args['headers'] ) && is_array( $args['headers'] ) ) {
 			$headers = array_merge( $headers, $args['headers'] );
 		}
@@ -85,7 +92,7 @@ final class OpenQR_Api_Client {
 
 		$out = OpenQR_Api_Response::from_http( $response );
 
-		if ( $out->is_auth_error() ) {
+		if ( $out->is_auth_error() && ! $verifying ) {
 			OpenQR_Settings::mark_auth_failed();
 		}
 
@@ -102,27 +109,22 @@ final class OpenQR_Api_Client {
 	}
 
 	/**
-	 * GET /v1 — keyless discovery index (API status on Settings; cached, never periodic).
+	 * GET /v1/me with a key the administrator has just submitted, before anything is stored.
+	 *
+	 * @param string $key Raw API key from the connect form.
+	 * @return OpenQR_Api_Response
+	 */
+	public static function verify_key( string $key ): OpenQR_Api_Response {
+		return self::request( 'GET', '/v1/me', null, array( 'key' => $key ) );
+	}
+
+	/**
+	 * GET /v1 — API index, for the status line on Settings (connected sites only; cached).
 	 *
 	 * @return OpenQR_Api_Response
 	 */
 	public static function discovery(): OpenQR_Api_Response {
-		$response = wp_remote_request(
-			OpenQR_Settings::api_base_url() . '/v1',
-			array(
-				'method'      => 'GET',
-				'timeout'     => self::TIMEOUT_FAST,
-				'headers'     => array(
-					'Accept'     => 'application/json',
-					'User-Agent' => self::user_agent(),
-				),
-				'redirection' => 0,
-			)
-		);
-		if ( is_wp_error( $response ) ) {
-			return new OpenQR_Api_Response( 0, array(), null );
-		}
-		return OpenQR_Api_Response::from_http( $response );
+		return self::request( 'GET', '/v1', null, array( 'timeout' => self::TIMEOUT_FAST ) );
 	}
 
 	/**

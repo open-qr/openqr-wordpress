@@ -120,15 +120,16 @@ final class OpenQR_Post_Actions {
 	public static function handle_download(): void {
 		$code_id = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['code'] ) ) : '';
 		$format  = isset( $_GET['format'] ) ? sanitize_key( wp_unslash( (string) $_GET['format'] ) ) : 'png';
-		if ( ! $code_id || ! check_admin_referer( 'openqr_download_' . $code_id ) ) {
-			wp_die( esc_html__( 'Invalid download link.', 'openqr' ) );
+		if ( ! $code_id ) {
+			wp_die( esc_html__( 'Invalid download link.', 'openqr' ), 400 );
 		}
-		if ( ! OpenQR_Capabilities::can_manage_row( OpenQR_Registry::get_by_code_id( $code_id ) ) ) {
-			wp_die( esc_html__( 'You cannot download this QR code.', 'openqr' ) );
-		}
+		check_admin_referer( 'openqr_download_' . $code_id );
 		$row = OpenQR_Registry::get_by_code_id( $code_id );
+		if ( ! OpenQR_Capabilities::can_manage_row( $row ) ) {
+			wp_die( esc_html__( 'You cannot download this QR code.', 'openqr' ), 403 );
+		}
 		if ( ! $row ) {
-			wp_die( esc_html__( 'Unknown QR code.', 'openqr' ) );
+			wp_die( esc_html__( 'Unknown QR code.', 'openqr' ), 404 );
 		}
 		$slug_name = '' !== (string) ( $row['placement_label'] ?? '' ) ? sanitize_file_name( $row['placement_label'] ) : $code_id;
 
@@ -145,7 +146,7 @@ final class OpenQR_Post_Actions {
 			exit;
 		}
 
-		$size = isset( $_GET['size'] ) ? max( 512, min( 4096, (int) $_GET['size'] ) ) : OpenQR_Assets::EMBED_SIZE;
+		$size = isset( $_GET['size'] ) ? max( 512, min( 4096, absint( $_GET['size'] ) ) ) : OpenQR_Assets::EMBED_SIZE;
 		$url  = OpenQR_Assets::url( $row, $size );
 		if ( ! $url ) {
 			$url = OpenQR_Assets::ensure( $row );
@@ -153,7 +154,16 @@ final class OpenQR_Post_Actions {
 		if ( ! $url ) {
 			wp_die( esc_html__( 'OpenQR could not produce the image right now. Try again shortly.', 'openqr' ) );
 		}
-		header( 'Location: ' . $url );
+		// The file lives in this site's uploads directory, which may be served from another host.
+		$uploads_host = (string) wp_parse_url( wp_upload_dir()['baseurl'], PHP_URL_HOST );
+		add_filter(
+			'allowed_redirect_hosts',
+			static function ( array $hosts ) use ( $uploads_host ): array {
+				$hosts[] = $uploads_host;
+				return $hosts;
+			}
+		);
+		wp_safe_redirect( $url );
 		exit;
 	}
 
@@ -166,18 +176,17 @@ final class OpenQR_Post_Actions {
 	 */
 	public static function handle_create_for_post(): void {
 		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
-		if ( ! $post_id || ! check_admin_referer( 'openqr_create_for_post_' . $post_id ) ) {
-			wp_die( esc_html__( 'Invalid request.', 'openqr' ) );
+		if ( ! $post_id ) {
+			wp_die( esc_html__( 'Invalid request.', 'openqr' ), 400 );
 		}
+		check_admin_referer( 'openqr_create_for_post_' . $post_id );
 		if ( ! OpenQR_Capabilities::can_manage_post_codes( $post_id ) ) {
-			wp_die( esc_html__( 'You cannot manage QR codes on this content.', 'openqr' ) );
+			wp_die( esc_html__( 'You cannot manage QR codes on this content.', 'openqr' ), 403 );
 		}
 		$permalink = get_permalink( $post_id );
 		$title     = get_the_title( $post_id );
-		$back      = get_edit_post_link( $post_id, 'raw' );
-		if ( ! $back ) {
-			$back = admin_url( 'index.php' );
-		}
+		// Back to the list the row action was clicked on, where admin notices are visible.
+		$back = add_query_arg( 'post_type', get_post_type( $post_id ), admin_url( 'edit.php' ) );
 
 		if ( ! $permalink ) {
 			wp_safe_redirect( add_query_arg( 'openqr_result', 'no_permalink', $back ) );
@@ -202,8 +211,8 @@ final class OpenQR_Post_Actions {
 
 		$result = OpenQR_Codes::create_dynamic( $permalink, $title, $post_id );
 		if ( empty( $result['ok'] ) ) {
-			$error = rawurlencode( (string) ( $result['error'] ?? 'failed' ) );
-			wp_safe_redirect( add_query_arg( 'openqr_result', $error, $back ) );
+			OpenQR_Admin::flash( (string) ( $result['error'] ?? __( 'OpenQR could not create the code.', 'openqr' ) ) );
+			wp_safe_redirect( add_query_arg( 'openqr_result', 'failed', $back ) );
 			exit;
 		}
 
@@ -221,33 +230,32 @@ final class OpenQR_Post_Actions {
 	}
 
 	/**
-	 * Result notices for the list-row round trip.
+	 * Result notices for the list-row round trip, on the post list and edit screens only.
+	 * The query flag is an allowlisted keyword; error text never travels in the URL.
 	 *
 	 * @return void
 	 */
 	public static function creation_result_notice(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice flag
-		if ( ! isset( $_GET['openqr_result'] ) ) {
+		$screen = get_current_screen();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- allowlisted display flag, no state change
+		if ( ! $screen || ! in_array( $screen->base, array( 'post', 'edit' ), true ) || ! isset( $_GET['openqr_result'] ) ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$result = sanitize_text_field( wp_unslash( (string) $_GET['openqr_result'] ) );
-		if ( 'created' === $result ) {
-			echo '<div class="notice notice-success is-dismissible"><p>' .
-				esc_html__( 'QR code created and linked to this page. You can download it for printing below, and change its destination any time after printing.', 'openqr' ) .
-				'</p></div>';
-			return;
-		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- allowlisted display flag, no state change
+		$result = sanitize_key( wp_unslash( (string) $_GET['openqr_result'] ) );
 		if ( 'no_permalink' === $result ) {
-			echo '<div class="notice notice-warning"><p>' . esc_html__( 'This content has no permalink yet, so no QR code was created.', 'openqr' ) . '</p></div>';
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'This content has no permalink yet, so no QR code was created.', 'openqr' ) . '</p></div>';
 			return;
 		}
 		if ( 'staging_locked' === $result ) {
-			echo '<div class="notice notice-warning"><p>' . esc_html__( 'OpenQR changes are locked on this staging copy.', 'openqr' ) . '</p></div>';
+			echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'OpenQR changes are locked on this staging copy.', 'openqr' ) . '</p></div>';
 			return;
 		}
-		if ( '' !== $result ) {
-			echo '<div class="notice notice-error"><p>' . esc_html( $result ) . '</p></div>';
+		if ( 'failed' === $result ) {
+			$error = OpenQR_Admin::take_flash();
+			if ( '' !== $error ) {
+				echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $error ) . '</p></div>';
+			}
 		}
 	}
 }

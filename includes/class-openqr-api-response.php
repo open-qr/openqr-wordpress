@@ -69,6 +69,25 @@ final class OpenQR_Api_Response {
 	}
 
 	/**
+	 * The response for a call attempted before the site is connected: nothing was sent.
+	 * Shaped as the API's own 401 so callers take their existing "connect first" path.
+	 *
+	 * @return self
+	 */
+	public static function not_connected(): self {
+		return new self(
+			401,
+			array( 'content-type' => 'application/json' ),
+			(string) wp_json_encode(
+				array(
+					'error' => __( 'Connect your OpenQR account first.', 'openqr' ),
+					'code'  => 'unauthorized',
+				)
+			)
+		);
+	}
+
+	/**
 	 * Build from a wp_remote_request result. The header collection is a
 	 * Requests CaseInsensitiveDictionary on real traffic: casting that object to array
 	 * yields one mangled private-property key and silently loses every header (this is

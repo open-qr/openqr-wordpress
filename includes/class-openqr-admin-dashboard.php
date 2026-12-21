@@ -163,8 +163,8 @@ final class OpenQR_Admin_Dashboard {
 	}
 
 	/**
-	 * Feedback and roadmap. Explicit user action only: the mailto link opens the user's own
-	 * email client and nothing is sent until they send it. No phone-home, ever.
+	 * Feedback and roadmap. Explicit user action only: the button is an ordinary link to a
+	 * form on openqr.uk, and nothing is sent until the user submits that form.
 	 *
 	 * @return void
 	 */
@@ -175,7 +175,6 @@ final class OpenQR_Admin_Dashboard {
 			<p><?php esc_html_e( 'OpenQR is built in the open, and the roadmap follows what you ask for. The requests currently at the top of the pile:', 'openqr' ); ?></p>
 			<ul class="openqr-roadmap">
 				<li><?php esc_html_e( 'Bulk creation: turn a list of links into a set of printed codes', 'openqr' ); ?></li>
-				<li><?php esc_html_e( 'An Elementor widget alongside the Gutenberg block', 'openqr' ); ?></li>
 				<li><?php esc_html_e( 'Scheduled destination changes for campaign windows', 'openqr' ); ?></li>
 				<li><?php esc_html_e( 'More fixed-content types and code styling options', 'openqr' ); ?></li>
 			</ul>

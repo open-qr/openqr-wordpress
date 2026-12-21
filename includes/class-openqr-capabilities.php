@@ -11,7 +11,8 @@
  *
  * Managing a code linked to post P additionally requires edit_post on P. Delegated users see
  * ONLY the local registry, never the account library: repointing a printed code is treated as
- * being as damaging as deletion.
+ * being as damaging as deletion. A code ID that is not in this site's registry is an
+ * account-library code, so it needs openqr_manage_connection.
  *
  * @package OpenQR
  */
@@ -116,14 +117,15 @@ final class OpenQR_Capabilities {
 	}
 
 	/**
-	 * Capability gate for a registry row (post-linked rows are scoped to that post).
+	 * Capability gate for a code. Post-linked rows are scoped to that post; a code with no
+	 * registry row was not made on this site, so only connection managers may touch it.
 	 *
-	 * @param array<string, mixed>|null $row Registry row.
+	 * @param array<string, mixed>|null $row Registry row, null when the code is not registered here.
 	 * @return bool
 	 */
 	public static function can_manage_row( ?array $row ): bool {
 		if ( ! $row ) {
-			return self::can_manage_codes();
+			return self::can_manage_connection();
 		}
 		$post_id = isset( $row['post_id'] ) ? (int) $row['post_id'] : 0;
 		if ( $post_id > 0 ) {

@@ -28,6 +28,44 @@ class ClientContractTest extends OpenQR_TestCase {
 		$this->assertStringStartsWith( 'OpenQR-WordPress/', $req['headers']['user-agent'] );
 	}
 
+	public function test_nothing_is_requested_before_connecting(): void {
+		OpenQR_Settings::disconnect();
+
+		$responses = array(
+			OpenQR_Api_Client::me(),
+			OpenQR_Api_Client::discovery(),
+			OpenQR_Api_Client::get_code( 'c1' ),
+			OpenQR_Api_Client::scans( 'c1' ),
+			OpenQR_Api_Client::render( 'https://example.com' ),
+			OpenQR_Api_Client::create_dynamic( 'https://example.com' ),
+		);
+
+		$this->assertCount( 0, MockHttp::$requests, 'a site that has not connected must not contact openqr.uk' );
+		foreach ( $responses as $res ) {
+			$this->assertFalse( $res->is_ok() );
+			$this->assertTrue( $res->is_auth_error() );
+		}
+		$this->assertSame( 0, OpenQR_Settings::auth_failed_at(), 'never-connected is not a rejected connection' );
+	}
+
+	public function test_verify_key_sends_only_the_submitted_key(): void {
+		OpenQR_Settings::disconnect();
+		MockHttp::queue_json(
+			401,
+			array(
+				'error' => 'nope',
+				'code'  => 'unauthorized',
+			)
+		);
+		$res = OpenQR_Api_Client::verify_key( 'oqr_submittedsubmittedsubmitted' );
+
+		$this->assertCount( 1, MockHttp::$requests );
+		$this->assertSame( 'https://openqr.uk/v1/me', MockHttp::$requests[0]['url'] );
+		$this->assertSame( 'Bearer oqr_submittedsubmittedsubmitted', MockHttp::$requests[0]['headers']['authorization'] );
+		$this->assertTrue( $res->is_auth_error() );
+		$this->assertSame( 0, OpenQR_Settings::auth_failed_at(), 'a mistyped key on the connect form is not a broken connection' );
+	}
+
 	public function test_list_urls_include_cursor_and_search(): void {
 		MockHttp::queue_json( 200, array( 'codes' => array() ) );
 		OpenQR_Api_Client::list_dynamic( 200, 'abc123', 'menu' );
