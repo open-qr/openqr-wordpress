@@ -38,8 +38,8 @@ class EmbedTest extends OpenQR_TestCase {
 		$this->assertStringNotContainsString( 'openqr-embed__instruction', $html, 'button presentation uses the button, not the caption' );
 
 		$this->assertCount( 1, MockHttp::$requests, 'one /v1/qr render only' );
-		$this->assertSame( 'GET', MockHttp::$requests[0]['method'] );
-		$this->assertStringContainsString( '/v1/qr', MockHttp::$requests[0]['url'] );
+		$this->assertSame( 'POST', MockHttp::$requests[0]['method'] );
+		$this->assertStringEndsWith( '/v1/qr', MockHttp::$requests[0]['url'], 'the stateless renderer, not the code-creating endpoints' );
 		$this->assertSame( 0, OpenQR_Registry::count(), 'rendering a page must never create a cloud code' );
 
 		// Second render: served from the stored asset, no API call at all.
@@ -153,9 +153,9 @@ class EmbedTest extends OpenQR_TestCase {
 			)
 		);
 
-		$url = MockHttp::$requests[0]['url'];
-		$this->assertStringContainsString( 'dark=232E3A', $url, 'dark falls back to the OpenQR ink default' );
-		$this->assertStringContainsString( 'light=FFFFFF', $url, 'light falls back to white' );
-		$this->assertStringContainsString( 'data=https%3A%2F%2Fexample.com%2Fcolour-probe', $url, 'the payload travels URL-encoded' );
+		$sent = json_decode( (string) MockHttp::$requests[0]['body'], true );
+		$this->assertSame( '232E3A', $sent['dark'], 'dark falls back to the OpenQR ink default' );
+		$this->assertSame( 'FFFFFF', $sent['light'], 'light falls back to white' );
+		$this->assertSame( 'https://example.com/colour-probe', $sent['data'] );
 	}
 }

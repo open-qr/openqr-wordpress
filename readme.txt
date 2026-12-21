@@ -118,6 +118,7 @@ The design guidance behind OpenQR is measured, not guessed. The Scannability Ben
 * Privacy: the plugin now makes no request to openqr.uk before an administrator connects. The API status line on Settings is shown for connected sites only.
 * Security: a code that is not in this site's registry can be edited, or have its scans read, by connection managers only. Listing a post's codes over REST and the Activity screen apply the same per-post check as editing.
 * Security: error messages are no longer carried in admin URLs.
+* Privacy: QR image requests send the content to encode in the request body instead of the URL.
 * Changed: the reconnect notice appears on OpenQR screens and the Plugins list instead of every admin screen.
 * Docs: external service, terms and privacy links, and source location added to the readme.
 
