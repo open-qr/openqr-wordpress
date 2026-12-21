@@ -108,6 +108,10 @@ The block script in `build/` is compiled with `@wordpress/scripts`. The readable
 
 "QR Code" is a registered trademark of DENSO WAVE INCORPORATED. OpenQR is not affiliated with DENSO WAVE, Elementor, Avada or WooCommerce; those names are used only to describe compatibility.
 
+== Research ==
+
+The design guidance behind OpenQR is measured, not guessed. The Scannability Benchmark (https://openqr.uk/research/scannability-benchmark, DOI https://doi.org/10.5281/zenodo.24352636) tests how far QR styling can go across four open-source decoders: logo-occlusion ceilings, the ~3 px/module resolution floor, contrast and inversion limits. Code and dataset: https://github.com/open-qr/scannability-benchmark
+
 == Changelog ==
 
 = 1.2.1 =
