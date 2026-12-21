@@ -276,33 +276,30 @@ final class OpenQR_Api_Client {
 	}
 
 	/**
-	 * GET /v1/qr — stateless render (PNG for durable assets, SVG for downloads).
+	 * POST /v1/qr: stateless render (PNG for durable assets, SVG for downloads).
 	 *
 	 * @param string               $data Payload to encode.
 	 * @param array<string, mixed> $args format / size / margin / dark / light / theme.
 	 * @return OpenQR_Api_Response
 	 */
 	public static function render( string $data, array $args = array() ): OpenQR_Api_Response {
-		// http_build_query, not build_query: the payload is arbitrary user content (Wi-Fi
-		// separators, mailto params, ?p= permalinks) and an unencoded &, = or # used to
-		// truncate it at the API, silently rendering the wrong code.
-		$query = http_build_query(
-			array_filter(
-				array(
-					'data'   => $data,
-					'format' => $args['format'] ?? 'png',
-					'size'   => $args['size'] ?? 1024,
-					'margin' => $args['margin'] ?? 4,
-					'dark'   => isset( $args['dark'] ) ? ltrim( (string) $args['dark'], '#' ) : null,
-					'light'  => isset( $args['light'] ) ? ltrim( (string) $args['light'], '#' ) : null,
-					'theme'  => $args['theme'] ?? null,
-				),
-				static function ( $v ) {
-					return null !== $v && '' !== $v;
-				}
-			)
+		// POST, not GET: the payload can be a Wi-Fi password or contact card, and a query
+		// string ends up in request logs. A JSON body also carries &, = and # intact.
+		$body = array_filter(
+			array(
+				'data'   => $data,
+				'format' => $args['format'] ?? 'png',
+				'size'   => $args['size'] ?? 1024,
+				'margin' => $args['margin'] ?? 4,
+				'dark'   => isset( $args['dark'] ) ? ltrim( (string) $args['dark'], '#' ) : null,
+				'light'  => isset( $args['light'] ) ? ltrim( (string) $args['light'], '#' ) : null,
+				'theme'  => $args['theme'] ?? null,
+			),
+			static function ( $v ) {
+				return null !== $v && '' !== $v;
+			}
 		);
-		return self::request( 'GET', '/v1/qr?' . $query, null, array( 'timeout' => self::TIMEOUT_FAST ) );
+		return self::request( 'POST', '/v1/qr', $body, array( 'timeout' => self::TIMEOUT_FAST ) );
 	}
 
 	/**

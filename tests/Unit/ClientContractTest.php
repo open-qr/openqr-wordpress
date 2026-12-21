@@ -123,7 +123,18 @@ class ClientContractTest extends OpenQR_TestCase {
 	public function test_render_defaults_four_module_quiet_zone(): void {
 		MockHttp::queue_bytes( $this->fake_png() );
 		OpenQR_Api_Client::render( 'https://example.com', array( 'format' => 'png' ) );
-		$url = MockHttp::$requests[0]['url'];
-		$this->assertStringContainsString( 'margin=4', $url );
+		$sent = json_decode( (string) MockHttp::$requests[0]['body'], true );
+		$this->assertSame( 4, $sent['margin'] );
+	}
+
+	public function test_render_keeps_the_payload_out_of_the_url(): void {
+		$wifi = 'WIFI:T:WPA;S:Cafe & Bar #2;P:s3cret=pa&ss;;';
+		MockHttp::queue_bytes( $this->fake_png() );
+		OpenQR_Api_Client::render( $wifi, array( 'format' => 'png' ) );
+
+		$req = MockHttp::$requests[0];
+		$this->assertSame( 'POST', $req['method'] );
+		$this->assertStringEndsWith( '/v1/qr', $req['url'] );
+		$this->assertSame( $wifi, json_decode( (string) $req['body'], true )['data'], 'separators survive intact' );
 	}
 }
