@@ -10,6 +10,8 @@ abstract class OpenQR_TestCase extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		MockHttp::reset();
+		// Hermetic: a dev mu-plugin in the test install may repoint the API at a local stub.
+		remove_all_filters( 'openqr_api_base_url' );
 
 		// Clean slate. The container reports a non-production environment (wp-env sets
 		// WP_ENVIRONMENT_TYPE=local), so tests default to the staging override ON; the staging

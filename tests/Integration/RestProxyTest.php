@@ -94,6 +94,43 @@ class RestProxyTest extends OpenQR_TestCase {
 		$this->assertSame( 403, $this->rest( 'DELETE', '/codes/code-admin' )->get_status() );
 	}
 
+	public function test_code_outside_the_site_registry_is_connection_manager_only(): void {
+		// 'code-remote' exists in the OpenQR account but was never made or linked on this site.
+		wp_set_current_user( $this->editor );
+		$this->assertSame( 403, $this->rest( 'PATCH', '/codes/code-remote', array( 'destination' => 'https://evil.example' ) )->get_status() );
+		$this->assertSame( 403, $this->rest( 'GET', '/codes/code-remote/scans' )->get_status() );
+		$this->assertCount( 0, MockHttp::$requests, 'a refused request must never reach the API' );
+
+		wp_set_current_user( $this->admin );
+		MockHttp::queue_json(
+			200,
+			array(
+				'scans' => array(
+					'total' => 3,
+					'last7' => 1,
+				),
+			)
+		);
+		$res = $this->rest( 'GET', '/codes/code-remote/scans' );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( 3, $res->get_data()['total'] );
+	}
+
+	public function test_listing_a_posts_codes_requires_edit_rights_on_it(): void {
+		$others_post = self::factory()->post->create(
+			array(
+				'post_author' => $this->admin,
+				'post_status' => 'publish',
+			)
+		);
+		$this->grant( $this->contributor, false, true );
+		wp_set_current_user( $this->contributor );
+		$this->assertSame( 403, $this->rest( 'GET', '/codes?post_id=' . $others_post )->get_status() );
+
+		wp_set_current_user( $this->editor );
+		$this->assertSame( 200, $this->rest( 'GET', '/codes?post_id=' . $others_post )->get_status() );
+	}
+
 	public function test_delete_requires_connection_manager(): void {
 		OpenQR_Registry::upsert(
 			array(

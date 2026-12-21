@@ -242,7 +242,7 @@ final class OpenQR_Rest_Proxy {
 
 	/**
 	 * Row-scoped gate: manage capability AND, when the row is linked to a post, edit rights
-	 * on that post.
+	 * on that post. Code IDs outside this site's registry are connection-manager only.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return bool
@@ -286,7 +286,7 @@ final class OpenQR_Rest_Proxy {
 	 */
 	public static function route_connect( WP_REST_Request $request ): WP_REST_Response {
 		$key      = trim( (string) $request['api_key'] );
-		$response = self::verify_key( $key );
+		$response = OpenQR_Api_Client::verify_key( $key );
 		if ( ! $response->is_ok() ) {
 			if ( $response->is_unreachable() ) {
 				return self::fail( 'openqr_unreachable', __( 'Could not reach openqr.uk. Check your server can make outbound HTTPS requests and try again.', 'openqr' ), 502 );
@@ -296,30 +296,6 @@ final class OpenQR_Rest_Proxy {
 		OpenQR_Settings::store_connection( $key, $response->body() ?? array() );
 		OpenQR_Capabilities::seed_roles();
 		return rest_ensure_response( self::route_status()->get_data() );
-	}
-
-	/**
-	 * GET /v1/me with an arbitrary key, without storing it.
-	 *
-	 * @param string $key Raw API key.
-	 * @return OpenQR_Api_Response
-	 */
-	public static function verify_key( string $key ): OpenQR_Api_Response {
-		$res = wp_remote_request(
-			OpenQR_Settings::api_base_url() . '/v1/me',
-			array(
-				'method'      => 'GET',
-				'timeout'     => OpenQR_Api_Client::TIMEOUT_SLOW,
-				'headers'     => array(
-					'Accept'        => 'application/json',
-					'Content-Type'  => 'application/json',
-					'User-Agent'    => OpenQR_Api_Client::user_agent(),
-					'Authorization' => 'Bearer ' . $key,
-				),
-				'redirection' => 0,
-			)
-		);
-		return OpenQR_Api_Response::from_http( $res );
 	}
 
 	/**
@@ -381,6 +357,9 @@ final class OpenQR_Rest_Proxy {
 			);
 		}
 
+		if ( $post_id > 0 && ! OpenQR_Capabilities::can_manage_post_codes( $post_id ) ) {
+			return self::fail( 'openqr_forbidden', __( 'You cannot manage QR codes on this content.', 'openqr' ), 403 );
+		}
 		$rows = $post_id > 0 ? OpenQR_Registry::for_post( $post_id ) : OpenQR_Registry::page( 100, 0 );
 		$out  = array();
 		foreach ( $rows as $row ) {

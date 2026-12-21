@@ -248,8 +248,8 @@ final class OpenQR_Admin_Create {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- prefill only
 		$prefill_url  = isset( $_GET['destination'] ) ? esc_url_raw( wp_unslash( (string) $_GET['destination'] ) ) : '';
 		$prefill_post = isset( $_GET['post_id'] ) ? absint( $_GET['post_id'] ) : 0;
-		$error        = isset( $_GET['openqr_error'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['openqr_error'] ) ) : '';
 		// phpcs:enable
+		$error = OpenQR_Admin::take_flash();
 		$types = self::static_types();
 		?>
 		<div class="wrap openqr-wrap" id="openqr-create-app"
@@ -457,25 +457,21 @@ final class OpenQR_Admin_Create {
 	 * @return void
 	 */
 	public static function handle_create_dynamic(): void {
-		if ( ! check_admin_referer( 'openqr_create_dynamic' ) || ! current_user_can( 'openqr_manage_codes' ) ) {
-			wp_die( esc_html__( 'Invalid request.', 'openqr' ) );
+		check_admin_referer( 'openqr_create_dynamic' );
+		if ( ! OpenQR_Capabilities::can_manage_codes() ) {
+			wp_die( esc_html__( 'You do not have permission to manage OpenQR codes.', 'openqr' ), 403 );
 		}
 		$destination = isset( $_POST['destination'] ) ? esc_url_raw( wp_unslash( (string) $_POST['destination'] ) ) : '';
 		$label       = isset( $_POST['label'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['label'] ) ) : '';
 		$post_id     = isset( $_POST['post_id'] ) ? absint( (string) $_POST['post_id'] ) : 0;
+		if ( $post_id > 0 && ! OpenQR_Capabilities::can_manage_post_codes( $post_id ) ) {
+			wp_die( esc_html__( 'You cannot manage QR codes on this content.', 'openqr' ), 403 );
+		}
 
 		$result = OpenQR_Codes::create_dynamic( $destination, $label, $post_id );
 		if ( empty( $result['ok'] ) ) {
-			$error = rawurlencode( (string) $result['error'] );
-			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'page'         => 'openqr-new',
-						'openqr_error' => $error,
-					),
-					admin_url( 'admin.php' )
-				)
-			);
+			OpenQR_Admin::flash( (string) $result['error'] );
+			wp_safe_redirect( OpenQR_Admin::create_url() );
 			exit;
 		}
 		wp_safe_redirect(
@@ -495,13 +491,17 @@ final class OpenQR_Admin_Create {
 	 * @return void
 	 */
 	public static function handle_create_static(): void {
-		if ( ! check_admin_referer( 'openqr_create_static' ) || ! current_user_can( 'openqr_manage_codes' ) ) {
-			wp_die( esc_html__( 'Invalid request.', 'openqr' ) );
+		check_admin_referer( 'openqr_create_static' );
+		if ( ! OpenQR_Capabilities::can_manage_codes() ) {
+			wp_die( esc_html__( 'You do not have permission to manage OpenQR codes.', 'openqr' ), 403 );
 		}
 		$type    = isset( $_POST['type'] ) ? sanitize_key( wp_unslash( (string) $_POST['type'] ) ) : '';
 		$label   = isset( $_POST['label'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['label'] ) ) : '';
 		$post_id = isset( $_POST['post_id'] ) ? absint( (string) $_POST['post_id'] ) : 0;
-		$raw     = array();
+		if ( $post_id > 0 && ! OpenQR_Capabilities::can_manage_post_codes( $post_id ) ) {
+			wp_die( esc_html__( 'You cannot manage QR codes on this content.', 'openqr' ), 403 );
+		}
+		$raw = array();
 		if ( isset( $_POST['fields'][ $type ] ) && is_array( $_POST['fields'][ $type ] ) ) {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per field below
 			$raw = wp_unslash( $_POST['fields'][ $type ] );
@@ -510,16 +510,8 @@ final class OpenQR_Admin_Create {
 
 		$result = OpenQR_Codes::create_static( $type, $fields, $label, $post_id );
 		if ( empty( $result['ok'] ) ) {
-			$error = rawurlencode( (string) $result['error'] );
-			wp_safe_redirect(
-				add_query_arg(
-					array(
-						'page'         => 'openqr-new',
-						'openqr_error' => $error,
-					),
-					admin_url( 'admin.php' )
-				)
-			);
+			OpenQR_Admin::flash( (string) $result['error'] );
+			wp_safe_redirect( OpenQR_Admin::create_url() );
 			exit;
 		}
 		wp_safe_redirect(

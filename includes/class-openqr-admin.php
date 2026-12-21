@@ -68,12 +68,53 @@ final class OpenQR_Admin {
 	}
 
 	/**
-	 * Reconnect banner: shown on every admin screen while the last API call hit a 401.
+	 * Whether the current admin screen is one of this plugin's own.
+	 *
+	 * @return bool
+	 */
+	public static function is_plugin_screen(): bool {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		return $screen && false !== strpos( (string) $screen->id, 'openqr' );
+	}
+
+	/**
+	 * Keep an error message for the current user's next screen. Messages travel in a short
+	 * transient, never in the URL, so a crafted link cannot put words in an admin notice.
+	 *
+	 * @param string $message Message to show once.
+	 * @return void
+	 */
+	public static function flash( string $message ): void {
+		set_transient( 'openqr:flash:' . get_current_user_id(), $message, MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * Read and clear the current user's pending message.
+	 *
+	 * @return string
+	 */
+	public static function take_flash(): string {
+		$key     = 'openqr:flash:' . get_current_user_id();
+		$message = get_transient( $key );
+		if ( ! is_string( $message ) || '' === $message ) {
+			return '';
+		}
+		delete_transient( $key );
+		return $message;
+	}
+
+	/**
+	 * Reconnect banner: shown to connection managers on the plugin's own screens and the
+	 * Plugins list while the last API call hit a 401. Clears itself on reconnect.
 	 *
 	 * @return void
 	 */
 	public static function reconnect_banner(): void {
 		if ( ! OpenQR_Settings::auth_failed_at() || ! OpenQR_Capabilities::can_manage_connection() ) {
+			return;
+		}
+		$screen = get_current_screen();
+		if ( ! self::is_plugin_screen() && ( ! $screen || 'plugins' !== $screen->id ) ) {
 			return;
 		}
 		// Clear stale flags older than 30 days: the account may have been fixed elsewhere.

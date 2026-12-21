@@ -45,9 +45,9 @@ final class OpenQR_Admin_Settings {
 		}
 		$account   = OpenQR_Settings::account();
 		$connected = OpenQR_Settings::is_connected();
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reflected notice only
-		$error  = isset( $_GET['openqr_error'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['openqr_error'] ) ) : '';
-		$status = OpenQR_Cache::remember(
+		$error     = OpenQR_Admin::take_flash();
+		// Connected sites only: nothing is requested from openqr.uk before the administrator connects.
+		$status = ! $connected ? null : OpenQR_Cache::remember(
 			'status',
 			'discovery',
 			static function () {
@@ -97,6 +97,16 @@ final class OpenQR_Admin_Settings {
 					<input type="hidden" name="action" value="openqr_save_settings" />
 					<?php wp_nonce_field( 'openqr_settings' ); ?>
 					<p><?php esc_html_e( 'Create a free OpenQR account, generate an API key named after this website, and paste it below. The key stays on this server and is used only to talk to openqr.uk.', 'openqr' ); ?></p>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: 1: terms of service link, 2: privacy policy link. */
+							esc_html__( 'Nothing is sent to openqr.uk until you press Connect. Connecting uses the OpenQR service: see its %1$s and %2$s.', 'openqr' ),
+							'<a href="https://openqr.uk/terms" target="_blank" rel="noopener">' . esc_html__( 'terms of service', 'openqr' ) . '</a>',
+							'<a href="https://openqr.uk/privacy" target="_blank" rel="noopener">' . esc_html__( 'privacy policy', 'openqr' ) . '</a>'
+						);
+						?>
+					</p>
 					<p>
 						<a class="button" href="<?php echo esc_url( OpenQR_Marketing_Link::build( '/api', 'onboarding' ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Create account + key', 'openqr' ); ?> <span aria-hidden="true">↗</span></a>
 					</p>
@@ -173,6 +183,7 @@ final class OpenQR_Admin_Settings {
 				<?php submit_button(); ?>
 			</form>
 
+			<?php if ( $connected ) : ?>
 			<div class="card openqr-card">
 				<h2><?php esc_html_e( 'API status', 'openqr' ); ?></h2>
 				<p>
@@ -187,6 +198,7 @@ final class OpenQR_Admin_Settings {
 				</p>
 				<p class="description"><?php esc_html_e( 'Your codes and images keep working even when openqr.uk is unreachable. Only creating and editing needs the connection.', 'openqr' ); ?></p>
 			</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -197,12 +209,13 @@ final class OpenQR_Admin_Settings {
 	 * @return void
 	 */
 	public static function handle_save(): void {
-		if ( ! check_admin_referer( 'openqr_settings' ) || ! OpenQR_Capabilities::can_manage_connection() ) {
-			wp_die( esc_html__( 'Invalid request.', 'openqr' ) );
+		check_admin_referer( 'openqr_settings' );
+		if ( ! OpenQR_Capabilities::can_manage_connection() ) {
+			wp_die( esc_html__( 'Only administrators can manage the OpenQR connection.', 'openqr' ), 403 );
 		}
 
 		// Disconnect is its own button on the same form.
-		if ( isset( $_POST['openqr_do'] ) && 'disconnect' === $_POST['openqr_do'] ) {
+		if ( isset( $_POST['openqr_do'] ) && 'disconnect' === sanitize_key( wp_unslash( (string) $_POST['openqr_do'] ) ) ) {
 			OpenQR_Lifecycle::clear_account_data();
 			wp_safe_redirect( add_query_arg( 'page', 'openqr-settings', admin_url( 'admin.php' ) ) );
 			exit;
@@ -218,7 +231,7 @@ final class OpenQR_Admin_Settings {
 		if ( isset( $_POST['openqr_api_key'] ) ) {
 			$key = trim( sanitize_text_field( wp_unslash( (string) $_POST['openqr_api_key'] ) ) );
 			if ( preg_match( '/^oqr_[A-Za-z0-9]{10,120}$/', $key ) ) {
-				$response = OpenQR_Rest_Proxy::verify_key( $key );
+				$response = OpenQR_Api_Client::verify_key( $key );
 				$account  = $response->body();
 				if ( ! $response->is_ok() ) {
 					$connect_error = sprintf(
@@ -256,11 +269,10 @@ final class OpenQR_Admin_Settings {
 			exit;
 		}
 
-		$redirect = array( 'page' => 'openqr-settings' );
 		if ( '' !== $connect_error ) {
-			$redirect['openqr_error'] = rawurlencode( $connect_error );
+			OpenQR_Admin::flash( $connect_error );
 		}
-		wp_safe_redirect( add_query_arg( $redirect, admin_url( 'admin.php' ) ) );
+		wp_safe_redirect( OpenQR_Admin::settings_url() );
 		exit;
 	}
 }

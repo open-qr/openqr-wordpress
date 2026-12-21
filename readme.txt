@@ -1,20 +1,20 @@
-=== QR Code Generator: Dynamic QR Codes for Print ===
+=== OpenQR: Dynamic QR Code Generator for Print ===
 Contributors: freelancesam
 Tags: qr code, qr code generator, dynamic qr, wifi qr code, print
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Create and print QR codes for your pages, posts and products. Dynamic codes stay editable after printing: change the destination any time. Scans counted.
+Create and print QR codes for pages, posts and products. Dynamic codes stay editable after printing: change the destination any time.
 
 == Description ==
 
 OpenQR is a QR code generator built for WordPress sites that use codes in the real world: on packaging, flyers, menus, window decals and business cards. Create a code for any page, post or product, download it for print, and change where it points whenever you like. Every printed copy follows: nothing needs reprinting.
 
-**Requires a free OpenQR account and connects to openqr.uk over HTTPS.** Create a key at https://openqr.uk/api and paste it into Settings; the key stays on your server and is used only to talk to OpenQR.
+**Requires a free OpenQR account and connects to openqr.uk over HTTPS.** Create a key at https://openqr.uk/api and paste it into Settings; the key stays on your server and is used only to talk to OpenQR. The plugin makes no request to openqr.uk until an administrator connects it. What is sent, and when, is listed under "External services" below.
 
 * **Dynamic QR codes that stay editable after printing.** A printed code carries a short link you can re-point at any time: retarget a campaign, fix a typo, swap a landing page. The code on the paper never changes.
 * **Your codes do not expire.** Disconnect or uninstall and your printed codes keep redirecting. A dynamic code does not quietly die the month you stop paying for a subscription tier.
@@ -67,7 +67,7 @@ Not from WordPress, deliberately: renaming a short link retires it, which would 
 
 = Does this track my visitors? =
 
-No. Scans are counted by OpenQR when a printed code is scanned, as with any OpenQR dynamic code. The plugin sends nothing to anyone except your own API calls to openqr.uk after you connect.
+No. The plugin adds no tracking to your pages: QR images are served from your own uploads folder and visitors' browsers are never sent to OpenQR by viewing a page. Scans are counted by OpenQR when someone scans a printed dynamic code, as with any OpenQR dynamic code. The plugin itself sends nothing to anyone except your own API calls to openqr.uk after you connect. See "External services" for the full list.
 
 == Screenshots ==
 
@@ -76,11 +76,46 @@ No. Scans are counted by OpenQR when a printed code is scanned, as with any Open
 3. Create screen: editable codes, plus nine fixed-content types with helpful placeholders.
 4. Scan activity per code.
 
-== Help shape OpenQR ==
+== External services ==
 
-The OpenQR dashboard shows what is shipping next, and the roadmap follows what users ask for: the "Request a feature" button opens a short form on openqr.uk. Sending a request sends your message to the OpenQR team, along with your plugin and WordPress versions so it is actionable; nothing is sent until you press Send on that form.
+This plugin is a client for OpenQR (https://openqr.uk), the service that creates the QR codes, hosts the short links behind dynamic codes and counts their scans. It cannot create codes without an OpenQR account. OpenQR is operated by the plugin author.
+
+* Terms of service: https://openqr.uk/terms
+* Privacy policy: https://openqr.uk/privacy
+
+**Nothing is sent before you connect.** Installing and activating the plugin makes no request to OpenQR. The first request happens when an administrator pastes an API key in Settings and presses Connect. Disconnecting stops all requests.
+
+After connecting, the plugin sends these requests from your server to `https://openqr.uk`, and only when someone with permission does the thing described:
+
+* **Connecting:** the API key you pasted, to check it. OpenQR returns the account email, plan and limits, which are stored in your site database.
+* **Creating or editing a code:** the destination URL or the fixed content you typed (for example Wi-Fi network name and password, or contact card details), plus its label. For a code made from a page, post or product row, that is the permalink and title.
+* **Pausing or deleting a code:** the code's ID.
+* **Making the QR image:** the content to encode and the size, colours and theme you chose. The image comes back once and is saved in your uploads folder; page views do not contact OpenQR.
+* **Showing scan counts:** the code's ID. OpenQR returns totals.
+* **Opening Settings while connected:** a status check, to show whether openqr.uk is reachable.
+
+Every request carries your API key and a User-Agent naming the plugin version, your WordPress version and your PHP version, used for compatibility support. No data about your visitors, users or content is sent beyond what is listed above.
+
+**Short links and scans.** A dynamic code encodes a short link on OpenQR's link domain, `oqr.to`. When a person scans a printed code, their phone opens that link directly: the request goes to OpenQR, not to your WordPress site and not through this plugin. OpenQR adds one to a counter grouped by approximate location (from the network, not GPS), coarse device type, connection type, referrer and hour, then redirects to your destination. It stores no IP addresses and no record of an individual scan. This is covered by the privacy policy above.
+
+**Links you choose to click.** Buttons that open openqr.uk (create an account, pricing, dashboard, "Request a feature") are ordinary links that add `utm_source=wordpress` so OpenQR can see they came from the plugin. The "Request a feature" link also puts your plugin and WordPress versions in the address so the form can attach them; nothing is sent unless you click it, and no message is sent until you submit that form.
+
+== Source code ==
+
+The block script in `build/` is compiled with `@wordpress/scripts`. The readable source for everything in this plugin, with the build tooling, is public at https://github.com/open-qr/openqr-wordpress (see `src/`). To build: `npm install && npm run build`.
+
+== Trademarks ==
+
+"QR Code" is a registered trademark of DENSO WAVE INCORPORATED. OpenQR is not affiliated with DENSO WAVE, Elementor, Avada or WooCommerce; those names are used only to describe compatibility.
 
 == Changelog ==
+
+= 1.2.1 =
+* Privacy: the plugin now makes no request to openqr.uk before an administrator connects. The API status line on Settings is shown for connected sites only.
+* Security: a code that is not in this site's registry can be edited, or have its scans read, by connection managers only. Listing a post's codes over REST and the Activity screen apply the same per-post check as editing.
+* Security: error messages are no longer carried in admin URLs.
+* Changed: the reconnect notice appears on OpenQR screens and the Plugins list instead of every admin screen.
+* Docs: external service, terms and privacy links, and source location added to the readme.
 
 = 1.2.0 =
 * New: native Elementor widget (Free compatible) and Avada / Fusion Builder element, sharing one embed renderer: three content sources (an existing OpenQR code, the current page or product with per-item resolution for reusable templates, or custom URL / fixed content), three presentations (QR only, QR with instruction, QR with button), QR colours, optional download link, and an editor-only "encodes" inspection so the wrong code is caught before publishing.
