@@ -1,5 +1,5 @@
 === QR Code Generator: Dynamic QR Codes for Print ===
-Contributors: openqr
+Contributors: freelancesam
 Tags: qr code, qr code generator, dynamic qr, wifi qr code, print
 Requires at least: 6.4
 Tested up to: 7.1
